@@ -110,7 +110,7 @@ def admin_payouts(status: str = Query("all", pattern="^(all|pending|processing|p
 def update_payout(payout_id: str, body: PayoutUpdate, tasks: BackgroundTasks,
                   admin: dict = Depends(require_admin)):
     """The admin records the transfer made OUTSIDE the system (GCash, bank...).
-    Nothing here moves money; PayMongo is only used for client prepayments."""
+    Nothing here moves money; Xendit is used for client prepayments."""
     if not is_uuid(payout_id):
         raise HTTPException(404, "Payout not found")
     with db.transaction() as conn:

@@ -20,12 +20,25 @@ const links = computed(() => {
   }
 })
 const open = ref(false)
+const theme = ref<'light' | 'dark'>('light')
+const toggleTheme = () => {
+  theme.value = theme.value === 'light' ? 'dark' : 'light'
+  if (import.meta.client) localStorage.setItem('gigsync-theme', theme.value)
+}
+onMounted(() => {
+  const saved = localStorage.getItem('gigsync-theme')
+  const preferred = window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  theme.value = saved === 'dark' || saved === 'light' ? saved : preferred
+})
+watch(theme, value => {
+  if (import.meta.client) document.documentElement.dataset.theme = value
+}, { immediate: true })
 const route = useRoute()
 watch(() => route.fullPath, () => (open.value = false))
 </script>
 
 <template>
-  <div class="market-shell min-h-screen">
+  <div class="market-shell min-h-screen" :data-theme="theme">
     <aside class="market-sidebar">
       <NuxtLink to="/" class="brand-lockup">
         <span class="brand-mark">SG</span>
@@ -42,6 +55,7 @@ watch(() => route.fullPath, () => (open.value = false))
       </nav>
 
       <div class="sidebar-bottom">
+        <button class="theme-toggle sidebar-theme-toggle" type="button" :aria-label="theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'" @click="toggleTheme"><span>{{ theme === 'light' ? '☾' : '☀' }}</span><span>{{ theme === 'light' ? 'Dark mode' : 'Light mode' }}</span></button>
         <div class="sidebar-caption">ACCOUNT</div>
         <NuxtLink v-if="user" to="/profile" class="account-link">
           <img v-if="user.avatar_url" :src="user.avatar_url" alt="" referrerpolicy="no-referrer" class="account-avatar" />
@@ -59,6 +73,7 @@ watch(() => route.fullPath, () => (open.value = false))
         <button class="mobile-menu-button" aria-label="Toggle navigation" @click="open = !open">☰</button>
         <div class="topbar-breadcrumb"><span>Workspace</span><span class="breadcrumb-slash">/</span><strong>{{ route.meta.title || (route.path.split('/').filter(Boolean).pop()?.replace(/-/g, ' ') || 'Home') }}</strong></div>
         <div class="topbar-right">
+          <button class="theme-toggle topbar-theme-toggle" type="button" :aria-label="theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'" @click="toggleTheme"><span>{{ theme === 'light' ? '☾' : '☀' }}</span><span class="theme-toggle-label">{{ theme === 'light' ? 'Dark' : 'Light' }}</span></button>
           <span class="topbar-status"><i /> Student platform</span>
           <NuxtLink v-if="user" to="/profile" class="topbar-profile">My profile</NuxtLink>
           <NuxtLink v-else to="/login" class="topbar-profile">Sign in</NuxtLink>
@@ -67,6 +82,7 @@ watch(() => route.fullPath, () => (open.value = false))
 
       <div v-if="open" class="mobile-nav-panel">
         <NuxtLink v-for="l in links" :key="l.to" :to="l.to" class="mobile-nav-link">{{ l.label }}</NuxtLink>
+        <button class="mobile-nav-link" type="button" @click="toggleTheme">{{ theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode' }}</button>
         <NuxtLink v-if="user" to="/profile" class="mobile-nav-link">My profile</NuxtLink>
         <button v-if="user" class="mobile-nav-link" @click="logout">Log out</button>
         <NuxtLink v-else to="/login" class="mobile-nav-link">Log in</NuxtLink>

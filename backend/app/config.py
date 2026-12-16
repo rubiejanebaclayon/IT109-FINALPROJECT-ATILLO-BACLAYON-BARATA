@@ -10,7 +10,7 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     frontend_url: str = "http://localhost:3000"
-    backend_url: str = "http://localhost:8000"
+    backend_url: str= "http://localhost:8000"
     jwt_secret: str = "dev-only-secret-change-me-dev-only-secret"
     jwt_expire_minutes: int = 720
     trust_proxy: bool = False
@@ -31,8 +31,8 @@ class Settings(BaseSettings):
     captcha_enabled: bool = True
     recaptcha_secret_key: str = ""
 
-    paymongo_secret_key: str = ""
-    paymongo_webhook_secret: str = ""
+    xendit_secret_key: str = ""
+    xendit_webhook_token: str = ""
     platform_fee_percent: float = 10.0
 
     smtp_host: str = "smtp.gmail.com"

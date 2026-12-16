@@ -110,12 +110,12 @@ create table if not exists contracts (
 create index if not exists idx_contracts_client     on contracts(client_id);
 create index if not exists idx_contracts_freelancer on contracts(freelancer_id);
 
--- ---------- PAYMENTS (PayMongo sandbox prepayments) ------------------
+-- ---------- PAYMENTS (Xendit test-mode prepayments) ------------------
 create table if not exists payments (
   id                    uuid primary key default gen_random_uuid(),
   contract_id           uuid not null references contracts(id) on delete cascade,
-  paymongo_session_id   text unique,           -- checkout session id (cs_...)
-  paymongo_payment_id   text,                  -- pay_... once paid
+  xendit_invoice_id     text unique,
+  xendit_external_id    text,
   checkout_url          text,
   amount                numeric(10,2) not null,
   status                payment_status not null default 'pending',
@@ -124,7 +124,7 @@ create table if not exists payments (
 );
 create index if not exists idx_payments_contract on payments(contract_id);
 
--- Idempotency: each PayMongo webhook event is processed only once
+-- Idempotency: each payment webhook event is processed only once
 create table if not exists webhook_events (
   event_id    text primary key,
   event_type  text not null,

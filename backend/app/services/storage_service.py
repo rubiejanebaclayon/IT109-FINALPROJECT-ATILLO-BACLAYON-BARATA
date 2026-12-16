@@ -43,6 +43,7 @@ def validate_file(content_type: str, data: bytes) -> str:
     return ext
 
 
+
 def upload(user_id: str, content_type: str, data: bytes) -> str:
     """Upload a file privately and return its storage path."""
     s = get_settings()
@@ -68,12 +69,22 @@ def upload(user_id: str, content_type: str, data: bytes) -> str:
             },
         )
         r.raise_for_status()
-    except httpx.HTTPError:
+
+    except httpx.HTTPStatusError as e:
+        print("SUPABASE UPLOAD STATUS:", e.response.status_code)
+        print("SUPABASE UPLOAD RESPONSE:", e.response.text)
         raise HTTPException(
             502, "Could not store the file. Please try again."
         )
 
+    except httpx.RequestError as e:
+        print("SUPABASE UPLOAD CONNECTION ERROR:", str(e))
+        raise HTTPException(
+            502, "Could not connect to Supabase Storage."
+        )
+
     return path
+
 
 
 def create_signed_url(

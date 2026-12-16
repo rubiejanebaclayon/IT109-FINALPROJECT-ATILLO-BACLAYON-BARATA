@@ -8,7 +8,7 @@ from ..config import get_settings
 from ..ratelimit import rate_limit
 from ..schemas import SubmissionIn, ThreadMessageIn
 from ..security import get_current_user, require_client, require_freelancer
-from ..services import email_service, escrow, paymongo_service
+from ..services import email_service, escrow,  xendit_service
 from ..validators import is_uuid
 
 router = APIRouter(prefix="/contracts", tags=["Contracts & Escrow"])
@@ -65,7 +65,7 @@ def get_contract(contract_id: str, user: dict = Depends(get_current_user)):
     return c
 
 
-# ---------------------------- payment (PayMongo sandbox) -------------------
+# ---------------------------- payment (Xendit test mode) -------------------
 @router.post("/{contract_id}/pay", dependencies=[Depends(rate_limit("pay", 6, 60))])
 def start_payment(contract_id: str, user: dict = Depends(require_client)):
     c = _load(contract_id, user)
@@ -73,30 +73,70 @@ def start_payment(contract_id: str, user: dict = Depends(require_client)):
         raise HTTPException(403, "Only the client can pay")
     if c["status"] != "pending_payment":
         raise HTTPException(409, "This contract is not waiting for payment")
-    session = paymongo_service.create_checkout_session(contract_id, c["gig_title"], c["amount"])
+
+    invoice = xendit_service.create_invoice(
+        contract_id,
+        c["gig_title"],
+        c["amount"],
+    )
+
     with db.transaction() as conn:
-        db.execute("update payments set status='expired' where contract_id=%s and status='pending'",
-                   (contract_id,), conn)
         db.execute(
-            "insert into payments (contract_id, paymongo_session_id, checkout_url, amount) values (%s,%s,%s,%s)",
-            (contract_id, session["session_id"], session["checkout_url"], c["amount"]), conn)
-    return {"checkout_url": session["checkout_url"]}
+            "update payments set status='expired' where contract_id=%s and status='pending'",
+            (contract_id,),
+            conn,
+        )
+        db.execute(
+            """
+            insert into payments
+            (contract_id, xendit_invoice_id, xendit_external_id, checkout_url, amount)
+            values (%s, %s, %s, %s, %s)
+            """,
+            (
+                contract_id,
+                invoice["invoice_id"],
+                invoice["external_id"],
+                invoice["checkout_url"],
+                c["amount"],
+            ),
+            conn,
+        )
+
+    return {"checkout_url": invoice["checkout_url"]}
 
 
 @router.post("/{contract_id}/sync-payment", dependencies=[Depends(rate_limit("sync", 12, 60))])
 def sync_payment(contract_id: str, tasks: BackgroundTasks, user: dict = Depends(require_client)):
-    """Backup for the webhook (handy on localhost): ask PayMongo if the latest session is paid."""
+    """Verify the latest Xendit invoice directly with Xendit."""
     c = _load(contract_id, user)
-    pay = db.fetch_one("select paymongo_session_id from payments where contract_id=%s "
-                       "order by created_at desc limit 1", (contract_id,))
-    if not pay:
-        raise HTTPException(404, "No payment started for this contract")
-    paid, payment_id = paymongo_service.retrieve_session_paid(pay["paymongo_session_id"])
+
+    if str(c["client_id"]) != user["id"]:
+        raise HTTPException(403, "Only the client can sync payment")
+
+    pay = db.fetch_one(
+        "select xendit_invoice_id from payments where contract_id=%s "
+        "order by created_at desc limit 1",
+        (contract_id,),
+    )
+
+    if not pay or not pay["xendit_invoice_id"]:
+        raise HTTPException(404, "No Xendit payment started for this contract")
+
+    paid, payment_id = xendit_service.retrieve_invoice_paid(
+        pay["xendit_invoice_id"]
+    )
+
     if paid:
         with db.transaction() as conn:
-            changed = escrow.mark_session_paid(pay["paymongo_session_id"], payment_id, conn)
+            changed = escrow.mark_xendit_invoice_paid(
+                pay["xendit_invoice_id"],
+                payment_id,
+                conn,
+            )
+
         if changed:
             notify_funded(changed, tasks)
+
     return get_contract(contract_id, user)
 
 

@@ -111,28 +111,28 @@ def register(data: RegisterIn):
     ],
 )
 def password_login(data: LoginIn):
-    username = data.username.lower()
+    email = str(data.email).strip().lower()
 
     user = db.fetch_one(
         """
         SELECT id, email, full_name, avatar_url, role,
                is_active, password_hash
         FROM users
-        WHERE LOWER(username) = %s
+        WHERE LOWER(email) = %s
         """,
-        (username,),
+        (email,),
     )
 
     if not user or not user["password_hash"]:
         raise HTTPException(
             status_code=401,
-            detail="Invalid username or password.",
+            detail="Invalid email or password.",
         )
 
     if not verify_password(data.password, user["password_hash"]):
         raise HTTPException(
             status_code=401,
-            detail="Invalid username or password.",
+            detail="Invalid email or password.",
         )
 
     if not user["is_active"]:

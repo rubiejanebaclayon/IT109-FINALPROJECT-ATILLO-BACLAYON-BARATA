@@ -84,9 +84,12 @@ def my_gigs(user: dict = Depends(require_client)):
              dependencies=[Depends(rate_limit("gig-create", 10, 60))])
 def create_gig(body: GigIn, tasks: BackgroundTasks, user: dict = Depends(require_client)):
     gig = db.fetch_one(
-        "insert into gig_requests (client_id, title, description, category, budget_min, budget_max, deadline) "
-        "values (%s,%s,%s,%s,%s,%s,%s) returning *",
-        (user["id"], body.title, body.description, body.category, body.budget_min, body.budget_max, body.deadline))
+    "insert into gig_requests "
+    "(client_id, title, description, category, budget_min, budget_max, deadline, status) "
+    "values (%s,%s,%s,%s,%s,%s,%s,'pending_approval') returning *",
+    (user["id"], body.title, body.description, body.category,
+     body.budget_min, body.budget_max, body.deadline)
+)
     db.audit(user["id"], "gig.create", "gig_requests", gig["id"])
     cache.invalidate_gig_listings()
     for email in _admin_emails():

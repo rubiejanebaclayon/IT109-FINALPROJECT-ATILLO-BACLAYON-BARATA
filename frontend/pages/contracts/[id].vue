@@ -44,7 +44,7 @@ async function pay() {
   error.value = ''
   try {
     const r = await api<{ checkout_url: string }>(`/contracts/${id}/pay`, { method: 'POST' })
-    window.location.href = r.checkout_url // PayMongo hosted checkout (test mode)
+    window.location.href = r.checkout_url // Xendit hosted checkout (test mode)
   } catch (e: any) {
     error.value = e.message
     busy.value = false
@@ -52,7 +52,7 @@ async function pay() {
 }
 const syncPayment = () => run('sync', () => api(`/contracts/${id}/sync-payment`, { method: 'POST' }), 'Payment status refreshed.')
 
-// When PayMongo sends the client back with ?paid=1, check the payment right away.
+// When Xendit sends the client back with ?paid=1, check the payment right away.
 onMounted(async () => {
   if (route.query.paid === '1' && isClient.value && c.value?.status === 'pending_payment') {
     await syncPayment()
@@ -115,9 +115,9 @@ async function send() {
 
           <!-- Client actions -->
           <div v-if="isClient && c.status === 'pending_payment'" class="space-y-2 rounded-lg border p-3">
-            <p class="text-sm">Prepay into escrow to start the work. Sandbox mode: use PayMongo test card/e-wallet details.</p>
+            <p class="text-sm">Prepay into escrow to start the work. Xendit test mode lets you simulate payments without using real money..</p>
             <div class="flex flex-wrap gap-2">
-              <Button :disabled="busy" @click="pay">Pay {{ peso(c.amount) }} with PayMongo</Button>
+              <Button :disabled="busy" @click="pay">Pay {{ peso(c.amount) }} with Xendit</Button>
               <Button v-if="c.payment" variant="outline" :disabled="busy" @click="syncPayment">I already paid – refresh status</Button>
               <Button variant="ghost" :disabled="busy" @click="cancel">Cancel contract</Button>
             </div>

@@ -55,16 +55,13 @@ class RegisterIn(BaseModel):
 
 
 class LoginIn(BaseModel):
-    username: str = Field(min_length=4, max_length=20)
+    email: EmailStr
     password: str = Field(min_length=1, max_length=64)
 
-    @field_validator("username")
+    @field_validator("email")
     @classmethod
-    def validate_username(cls, value):
-        value = value.strip()
-        if not v.USERNAME_RE.fullmatch(value):
-            raise ValueError("Invalid username format")
-        return value
+    def validate_email(cls, value):
+        return value.strip().lower()
 
 
 class ProfileUpdate(BaseModel):

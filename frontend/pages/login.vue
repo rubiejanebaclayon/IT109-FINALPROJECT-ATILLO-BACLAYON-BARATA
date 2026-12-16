@@ -17,6 +17,7 @@ const showPassword = ref(false)
 const showConfirmPassword = ref(false)
 const formError = ref('')
 const successMessage = ref('')
+const recaptchaRef = ref<{ reset: () => void } | null>(null)
 
 const form = reactive({
   username: '',
@@ -90,7 +91,7 @@ async function submitForm() {
             role: role.value,
           }
         : {
-            username: form.username,
+            email: form.email,
             password: form.password,
           }
 
@@ -119,6 +120,7 @@ async function submitForm() {
   } catch (e: any) {
     formError.value = e.message || 'Something went wrong. Please try again.'
     captcha.value = null
+    recaptchaRef.value?.reset()
   } finally {
     loading.value = false
   }
@@ -130,7 +132,7 @@ async function submitForm() {
     <Card class="rounded-2xl border-slate-200/90 shadow-sm">
 
       <CardHeader>
-        <CardTitle class="text-xl font-bold text-[#3D2630]">
+        <CardTitle class="text-xl font-bold text-foreground">
           {{ mode === 'login' ? 'Welcome Back' : 'Create Your Account' }}
         </CardTitle>
 
@@ -169,15 +171,15 @@ async function submitForm() {
         </p>
 
         <!-- Login / Register tabs -->
-        <div class="grid grid-cols-2 rounded-xl bg-[#F7EEF1] p-1">
+        <div class="grid grid-cols-2 rounded-xl bg-secondary p-1">
           <button
             type="button"
             @click="switchMode('login')"
             class="rounded-lg px-4 py-2 text-sm font-semibold transition"
             :class="
               mode === 'login'
-                ? 'bg-[#641A32] text-white shadow-sm'
-                : 'text-[#641A32] hover:bg-white/70'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'text-primary hover:bg-card/70'
             "
           >
             Log In
@@ -189,8 +191,8 @@ async function submitForm() {
             class="rounded-lg px-4 py-2 text-sm font-semibold transition"
             :class="
               mode === 'register'
-                ? 'bg-[#641A32] text-white shadow-sm'
-                : 'text-[#641A32] hover:bg-white/70'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'text-primary hover:bg-card/70'
             "
           >
             Register
@@ -201,7 +203,7 @@ async function submitForm() {
         <template v-if="mode === 'register'">
 
           <div class="space-y-1.5">
-            <label class="text-sm font-medium text-[#3D2630]">
+            <label class="text-sm font-medium text-foreground">
               Full Name
             </label>
             <input
@@ -211,12 +213,12 @@ async function submitForm() {
               autocomplete="name"
               required
               maxlength="100"
-              class="w-full rounded-lg border border-[#E8DADD] px-3 py-2.5 text-sm outline-none transition focus:border-[#641A32] focus:ring-2 focus:ring-[#641A32]/10"
+              class="w-full rounded-lg border border-input px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-ring/20"
             />
           </div>
 
           <div class="space-y-1.5">
-            <label class="text-sm font-medium text-[#3D2630]">
+            <label class="text-sm font-medium text-foreground">
               Email Address
             </label>
             <input
@@ -225,35 +227,50 @@ async function submitForm() {
               placeholder="student@example.com"
               autocomplete="email"
               required
-              class="w-full rounded-lg border border-[#E8DADD] px-3 py-2.5 text-sm outline-none transition focus:border-[#641A32] focus:ring-2 focus:ring-[#641A32]/10"
+              class="w-full rounded-lg border border-input px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-ring/20"
             />
           </div>
 
         </template>
 
-        <!-- Username -->
-        <div class="space-y-1.5">
-          <label class="text-sm font-medium text-[#3D2630]">
-            Username
-          </label>
-          <input
-            v-model="form.username"
-            type="text"
-            placeholder="Enter your username"
-            autocomplete="username"
-            required
-            minlength="4"
-            maxlength="20"
-            class="w-full rounded-lg border border-[#E8DADD] px-3 py-2.5 text-sm outline-none transition focus:border-[#641A32] focus:ring-2 focus:ring-[#641A32]/10"
-          />
-          <p class="text-xs text-muted-foreground">
-            Use 4–20 letters, numbers, or underscores.
-          </p>
-        </div>
+        <!-- Login Email -->
+<div v-if="mode === 'login'" class="space-y-1.5">
+  <label class="text-sm font-medium text-foreground">
+    Email Address
+  </label>
+  <input
+    v-model="form.email"
+    type="email"
+    placeholder="Enter your email address"
+    autocomplete="email"
+    required
+    class="w-full rounded-lg border border-input px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-ring/20"
+  />
+</div>
+
+<!-- Registration Username -->
+<div v-if="mode === 'register'" class="space-y-1.5">
+  <label class="text-sm font-medium text-foreground">
+    Username
+  </label>
+  <input
+    v-model="form.username"
+    type="text"
+    placeholder="Enter your username"
+    autocomplete="username"
+    required
+    minlength="4"
+    maxlength="20"
+    class="w-full rounded-lg border border-input px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-ring/20"
+  />
+  <p class="text-xs text-muted-foreground">
+    Use 4–20 letters, numbers, or underscores.
+  </p>
+</div>
 
         <!-- Password -->
         <div class="space-y-1.5">
-          <label class="text-sm font-medium text-[#3D2630]">
+          <label class="text-sm font-medium text-foreground">
             Password
           </label>
 
@@ -266,13 +283,13 @@ async function submitForm() {
               required
               minlength="8"
               maxlength="64"
-              class="w-full rounded-lg border border-[#E8DADD] px-3 py-2.5 pr-16 text-sm outline-none transition focus:border-[#641A32] focus:ring-2 focus:ring-[#641A32]/10"
+              class="w-full rounded-lg border border-input px-3 py-2.5 pr-16 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-ring/20"
             />
 
             <button
               type="button"
               @click="showPassword = !showPassword"
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-[#641A32]"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-primary"
             >
               {{ showPassword ? 'Hide' : 'Show' }}
             </button>
@@ -288,7 +305,7 @@ async function submitForm() {
 
         <!-- Confirm Password -->
         <div v-if="mode === 'register'" class="space-y-1.5">
-          <label class="text-sm font-medium text-[#3D2630]">
+          <label class="text-sm font-medium text-foreground">
             Confirm Password
           </label>
 
@@ -300,13 +317,13 @@ async function submitForm() {
               autocomplete="new-password"
               required
               maxlength="64"
-              class="w-full rounded-lg border border-[#E8DADD] px-3 py-2.5 pr-16 text-sm outline-none transition focus:border-[#641A32] focus:ring-2 focus:ring-[#641A32]/10"
+              class="w-full rounded-lg border border-input px-3 py-2.5 pr-16 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-ring/20"
             />
 
             <button
               type="button"
               @click="showConfirmPassword = !showConfirmPassword"
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-[#641A32]"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-primary"
             >
               {{ showConfirmPassword ? 'Hide' : 'Show' }}
             </button>
@@ -316,7 +333,7 @@ async function submitForm() {
         <!-- Role selector: registration only -->
         <template v-if="mode === 'register'">
           <div class="space-y-2">
-            <p class="text-sm font-medium text-[#3D2630]">
+            <p class="text-sm font-medium text-foreground">
               How will you use the platform?
             </p>
 
@@ -326,8 +343,8 @@ async function submitForm() {
                 class="cursor-pointer rounded-xl border-2 p-3.5 text-sm transition select-none"
                 :class="
                   role === 'client'
-                    ? 'border-[#641A32] bg-[#F7EEF1] shadow-sm'
-                    : 'border-[#E8DADD] bg-white hover:border-[#8A4057] hover:bg-[#FBF7F8]'
+                    ? 'border-primary bg-secondary shadow-sm'
+                    : 'border-input bg-card hover:border-primary hover:bg-accent'
                 "
               >
                 <input
@@ -336,7 +353,7 @@ async function submitForm() {
                   value="client"
                   class="sr-only"
                 />
-                <strong class="text-[#3D2630]">
+                <strong class="text-foreground">
                   I need a service
                 </strong>
                 <span class="mt-1 block text-xs text-muted-foreground">
@@ -349,8 +366,8 @@ async function submitForm() {
                 class="cursor-pointer rounded-xl border-2 p-3.5 text-sm transition select-none"
                 :class="
                   role === 'freelancer'
-                    ? 'border-[#641A32] bg-[#F7EEF1] shadow-sm'
-                    : 'border-[#E8DADD] bg-white hover:border-[#8A4057] hover:bg-[#FBF7F8]'
+                    ? 'border-primary bg-secondary shadow-sm'
+                    : 'border-input bg-card hover:border-primary hover:bg-accent'
                 "
               >
                 <input
@@ -359,7 +376,7 @@ async function submitForm() {
                   value="freelancer"
                   class="sr-only"
                 />
-                <strong class="text-[#3D2630]">
+                <strong class="text-foreground">
                   I offer a service
                 </strong>
                 <span class="mt-1 block text-xs text-muted-foreground">
@@ -370,8 +387,8 @@ async function submitForm() {
           </div>
         </template>
 
-        <!-- CAPTCHA remains enabled for both methods -->
         <Recaptcha
+          ref="recaptchaRef"
           @verified="captcha = $event"
           @expired="captcha = null"
         />
@@ -379,7 +396,7 @@ async function submitForm() {
         <!-- Username/password submit -->
         <Button
           type="button"
-          class="w-full cursor-pointer bg-[#641A32] text-white hover:bg-[#4D1427]"
+          class="w-full cursor-pointer bg-primary text-primary-foreground hover:bg-primary"
           :disabled="!captcha || loading"
           @click="submitForm"
         >
@@ -395,10 +412,10 @@ async function submitForm() {
         <!-- Google OAuth -->
         <div class="relative py-2">
           <div class="absolute inset-0 flex items-center">
-            <span class="w-full border-t border-[#E8DADD]"></span>
+            <span class="w-full border-t border-input"></span>
           </div>
           <div class="relative flex justify-center">
-            <span class="bg-white px-3 text-xs text-muted-foreground">
+            <span class="bg-card px-3 text-xs text-muted-foreground">
               OR
             </span>
           </div>
@@ -407,7 +424,7 @@ async function submitForm() {
         <Button
           type="button"
           variant="outline"
-          class="w-full cursor-pointer border-[#E8DADD] text-[#3D2630] hover:bg-[#FBF7F8]"
+          class="w-full cursor-pointer border-input text-foreground hover:bg-accent"
           :disabled="!captcha || loading"
           @click="googleLogin"
         >

@@ -31,7 +31,11 @@ onMounted(() => {
 
 function reset() {
   const g = (window as any).grecaptcha
-  if (g && widgetId !== null) g.reset(widgetId)
+
+  if (g && widgetId !== null) {
+    g.reset(widgetId)
+  }
+
   emit('expired')
 }
 defineExpose({ reset })
